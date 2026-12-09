@@ -33,6 +33,12 @@ statement-parser statement.pdf -o out.csv
 # Fail (exit 3) if opening + transactions != closing balance
 statement-parser statement.pdf --strict
 
+# Print only the bank and account, e.g. Monzo(12-34-56)_12345678
+# (sort code omitted if the statement has none; exit 1 if no account number).
+# Credit cards print the card number masked to its last 4 digits,
+# e.g. Tesco_xxxxxxxxxxxx5678
+statement-parser statement.pdf --account-info
+
 # List known extractors
 statement-parser --list-banks
 
@@ -62,6 +68,7 @@ annotated reference. The schema:
 
 ```yaml
 name: my-bank                 # unique extractor name
+display_name: MyBank          # optional; bank name shown by --account-info
 
 match:                        # regexes; any match identifies this bank
   - "MY BANK PLC"

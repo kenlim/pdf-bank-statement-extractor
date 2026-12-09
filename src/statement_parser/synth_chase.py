@@ -64,6 +64,10 @@ def generate(path: str) -> None:
         y -= 14
         c.setFont("Helvetica", 10)
         c.drawString(40, y, "01 August 2099 - 31 August 2099")
+        y -= 14
+        c.drawString(40, y, "Jane's Account statement Account number: 87654321")
+        y -= 12
+        c.drawString(40, y, "Sort code: 65-43-21")
         y -= 24
         if page_first:
             # Summary block.

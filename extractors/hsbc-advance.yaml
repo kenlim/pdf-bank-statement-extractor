@@ -8,6 +8,7 @@
 # paid_in - paid_out, so credits are positive and debits negative.
 
 name: hsbc-advance
+display_name: HSBC      # used by --account-info
 
 match:
   - "HBUKGB"           # Bank Identifier Code prefix, unique to HSBC UK
@@ -20,6 +21,12 @@ normalization:
   thousands_separator: ","
 
 fields:
+  # Row under the "Account Name  Sortcode  Account Number  Sheet Number" header:
+  #   <name(s)> 12-34-56 12345678 001
+  sort_code:
+    pattern: "(\\d{2}-\\d{2}-\\d{2})\\s+\\d{8}\\s+\\d+$"
+  account_number:
+    pattern: "\\d{2}-\\d{2}-\\d{2}\\s+(\\d{8})\\s+\\d+$"
   statement_period:
     pattern: "^(\\d{2} \\w+ to \\d{2} \\w+ \\d{4})$"
   opening_balance:

@@ -22,6 +22,7 @@
 # statement date via transactions.year_from_period.
 
 name: john-lewis
+display_name: JohnLewis   # used by --account-info
 
 match:
   - "Partnership Card"
@@ -34,6 +35,9 @@ normalization:
   debit_suffixes: []
 
 fields:
+  # "Account number 1234 5678 9012 3456"
+  card_number:
+    pattern: "Account number\\s*(\\d{4}(?: \\d{4}){3})"
   # Account summary (page 1): "Previous balance £1,482.31" /
   # "Your new balance £2,477.78".
   opening_balance:

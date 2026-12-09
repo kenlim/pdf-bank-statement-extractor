@@ -76,7 +76,7 @@ def _header(c, y, pound):
     c.setFont("Helvetica", 10)
     c.drawString(40, y, "PARTNERSHIP CARD")
     y -= 14
-    c.drawString(40, y, "Account number 0000 0000 0000 0000 06 Feb 2022")
+    c.drawString(40, y, "Account number 0000 0000 0000 4321 06 Feb 2022")
     y -= 20
     c.setFont("Helvetica-Bold", 9)
     c.drawString(CX_SPEND, y, "Spend date")

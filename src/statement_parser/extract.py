@@ -429,4 +429,9 @@ def extract(pdf: pdfplumber.PDF, cfg: ExtractorConfig) -> Statement:
 
     _resolve_transaction_years(transactions, fields, cfg)
 
-    return Statement(bank=cfg.name, fields=fields, transactions=transactions)
+    return Statement(
+        bank=cfg.name,
+        fields=fields,
+        transactions=transactions,
+        display_name=cfg.display_name,
+    )

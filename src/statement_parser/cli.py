@@ -12,7 +12,7 @@ from . import __version__
 from .config import detect_bank, get_extractor, load_extractors, resolve_config_dirs
 from .extract import ExtractionError, extract, read_full_text
 from .models import ConfigError
-from .output import to_csv, to_json
+from .output import AccountInfoError, to_account_info, to_csv, to_json
 from .reconcile import reconcile
 
 EXIT_OK = 0
@@ -56,6 +56,12 @@ def build_parser() -> argparse.ArgumentParser:
         "--debug",
         action="store_true",
         help="on no-match, dump the PDF's extracted text to stderr for authoring a config",
+    )
+    p.add_argument(
+        "--account-info",
+        action="store_true",
+        help="print only the bank and account as e.g. Monzo(12-34-56)_12345678 "
+        "instead of the transactions (exit 1 if no account number is found)",
     )
     p.add_argument(
         "--list-banks",
@@ -142,7 +148,16 @@ def main(argv: list[str] | None = None) -> int:
             if args.strict:
                 exit_code = EXIT_RECON_FAILED
 
-    rendered = to_json(statement) if args.format == "json" else to_csv(statement)
+    if args.account_info:
+        try:
+            rendered = to_account_info(statement)
+        except AccountInfoError as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return EXIT_ERROR
+    elif args.format == "json":
+        rendered = to_json(statement)
+    else:
+        rendered = to_csv(statement)
     if args.output:
         args.output.write_text(rendered, encoding="utf-8")
     else:

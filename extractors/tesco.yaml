@@ -24,6 +24,7 @@
 # statement period via transactions.year_from_period.
 
 name: tesco
+display_name: Tesco     # used by --account-info
 
 match:
   - "CLUBCARD Credit Card"
@@ -40,6 +41,9 @@ normalization:
   collapse_extra_decimals: true
 
 fields:
+  # "MasterCardnumber 1234567890123456" (words are squashed together).
+  card_number:
+    pattern: "MasterCard\\s*number\\s*(\\d{16})"
   # Account summary block (page 1): "Previous balance £791.02" /
   # "New balance £2,029.55".
   opening_balance:

@@ -5,6 +5,7 @@
 # and adjust the transaction region / columns / field patterns to the layout.
 
 name: acme-bank
+display_name: Acme      # used by --account-info
 
 # Any of these regexes, found anywhere in the PDF text, identifies this bank.
 match:

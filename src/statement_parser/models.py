@@ -36,6 +36,10 @@ class Statement:
     bank: str
     fields: dict[str, Any] = field(default_factory=dict)
     transactions: list[Transaction] = field(default_factory=list)
+    # Human-friendly bank name (e.g. "Monzo"); falls back to `bank` when unset.
+    # Used by --account-info; deliberately not part of as_dict() so the JSON
+    # output is unchanged.
+    display_name: Optional[str] = None
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -251,6 +255,7 @@ class ExtractorConfig:
     fields: list[FieldConfig] = field(default_factory=list)
     normalization: NormalizationConfig = field(default_factory=NormalizationConfig)
     source_path: Optional[str] = None
+    display_name: Optional[str] = None
 
     @classmethod
     def from_dict(cls, data: dict[str, Any], source_path: Optional[str] = None) -> "ExtractorConfig":
@@ -275,6 +280,7 @@ class ExtractorConfig:
             fields=fields_list,
             normalization=NormalizationConfig.from_dict(data.get("normalization")),
             source_path=source_path,
+            display_name=data.get("display_name"),
         )
 
 

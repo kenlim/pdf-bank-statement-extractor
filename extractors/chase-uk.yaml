@@ -6,6 +6,7 @@
 # row pattern and are skipped, which is the desired behaviour.
 
 name: chase-uk
+display_name: Chase     # used by --account-info
 
 match:
   - "Chase is a registered trademark"
@@ -24,6 +25,10 @@ normalization:
 #   £57.73 £18.37 £0.00 £76.10
 # so opening is the 1st amount and closing is the 4th on the amounts line.
 fields:
+  account_number:
+    pattern: "Account number:\\s*(\\d+)"
+  sort_code:
+    pattern: "Sort code:\\s*([\\d-]+)"
   statement_period:
     pattern: "^(\\d{2} \\w+ \\d{4} - \\d{2} \\w+ \\d{4})$"
   opening_balance:

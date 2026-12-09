@@ -341,4 +341,9 @@ def extract(pdf: pdfplumber.PDF, cfg: ExtractorConfig) -> Statement:
             f"transaction region/table_settings in {cfg.source_path} may be wrong."
         )
 
-    return Statement(bank=cfg.name, fields=fields, transactions=transactions)
+    return Statement(
+        bank=cfg.name,
+        fields=fields,
+        transactions=transactions,
+        display_name=cfg.display_name,
+    )

@@ -7,13 +7,23 @@ statement PDFs. Each bank's layout is described by a declarative YAML
 Built on [`pdfplumber`](https://github.com/jsvine/pdfplumber). Works on digital
 (text-layer) PDFs — not scanned images (no OCR).
 
+> **Work in progress.** This project is under active development. Extractor
+> configs, CLI options and output formats may change, and it has only been
+> tried on a small set of bank layouts. Expect rough edges.
+
 ## Install
+
+Clone the repo and install it in editable mode (keep the clone in place; the
+built-in extractors are read from its `extractors/` directory):
 
 ```sh
 python -m venv .venv
 . .venv/bin/activate
-pip install -e ".[dev]"
+pip install -e .
 ```
+
+This installs only the runtime dependencies. To run the tests (below) you also
+need `pytest`, which the `dev` extra provides: `pip install -e ".[dev]"`.
 
 ## Usage
 

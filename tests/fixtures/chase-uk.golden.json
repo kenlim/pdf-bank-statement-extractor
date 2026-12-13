@@ -3,9 +3,9 @@
   "fields": {
     "account_number": "87654321",
     "sort_code": "65-43-21",
-    "statement_period": "01 January 2099 - 31 January 2099",
-    "opening_balance": "50.00",
-    "closing_balance": "54.50"
+    "statement_period": "01 August 2099 - 31 August 2099",
+    "opening_balance": "1000.00",
+    "closing_balance": "2048.04"
   },
   "transactions": [
     {

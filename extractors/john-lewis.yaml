@@ -25,7 +25,10 @@ name: john-lewis
 display_name: JohnLewis   # used by --account-info
 
 match:
-  - "Partnership Card"
+  # The page-1 summary heading, not the bare card name: "John Lewis
+  # Partnership Card" also appears as a payee on other banks' statements
+  # (e.g. a Monzo card repayment), which misdetected them as John Lewis.
+  - "Partnership Card account summary"
   - "johnlewisfinance\\.com"
 
 normalization:
@@ -53,11 +56,12 @@ fields:
 
 transactions:
   mode: positional
-  # Transactions span the statement's transaction pages (4-5 here). Pin them so
-  # the account-number digits and other amount-shaped numbers on the summary
-  # pages are not read as transactions.
+  # Transactions start on page 4 and run over a variable number of pages (4-5
+  # here; the last page is "Your messages" text with no amounts). Start at
+  # page 4 so the account-number digits and other amount-shaped numbers on the
+  # summary pages 1-3 are not read as transactions.
   region:
-    pages: [4, 5]
+    from_page: 4
   column_bounds:
     date:
       # "Spend date" tokens start at x0 ~42 ("08" + "Jan"); "Date processed"

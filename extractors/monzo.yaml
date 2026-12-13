@@ -42,6 +42,10 @@ transactions:
     balance:     { ends_after: 460 }     # else ends at/after  x1=460 -> balance (~524)
   date_pattern: "^\\d{2}/\\d{2}/\\d{4}$"
   amount_pattern: "^-?[\\d,]+\\.\\d{2}$"
+  # Wrapped descriptions are centred on the amount row (lines above AND below
+  # it, ~7pt apart, with ~29pt between transactions), so each line goes to the
+  # vertically closer amount row.
+  desc_attach: nearest
   # Header/summary and footer boilerplate rows that must not be mistaken for
   # transaction descriptions.
   skip_rows_matching:

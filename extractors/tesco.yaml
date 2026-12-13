@@ -53,16 +53,21 @@ fields:
     pattern: "New balance\\s*£([\\d,]+\\.\\d{2})"
     kind: amount
   statement_period:
-    # On the transaction page, e.g. "17December 2021- 16January 2022".
-    pattern: "(\\d{1,2}[A-Za-z]+ \\d{4}\\s*-\\s*\\d{1,2}[A-Za-z]+ \\d{4})"
+    # On the transaction page, e.g. "17December 2021- 16January 2022". The
+    # start year is omitted when both dates fall in the same year
+    # ("17January - 16February 2026"), and the space before the year is
+    # sometimes missing ("16March2026").
+    pattern: "(\\d{1,2}[A-Za-z]+(?:\\s*\\d{4})?\\s*-\\s*\\d{1,2}[A-Za-z]+\\s*\\d{4})"
 
 transactions:
   mode: positional
-  # Transactions are on a single page (page 3 of this statement) bounded by the
-  # "BALANCE FROM PREVIOUS STATEMENT" / "NEW BALANCE" markers. Pinning the page
-  # avoids picking up amount-shaped numbers from the summary/boilerplate pages.
+  # Transactions start on page 3, bounded by the "BALANCE FROM PREVIOUS
+  # STATEMENT" / "NEW BALANCE" markers, and may run over onto any number of
+  # later pages, each continuing after a "Balance brought forward" line.
+  # Starting at page 3 avoids picking up amount-shaped numbers from the
+  # summary/boilerplate pages 1-2.
   region:
-    page: 3
+    from_page: 3
   column_bounds:
     date:
       # Trans Date only (x0 ~71); Post Date starts ~x122 and the transaction
@@ -87,6 +92,16 @@ transactions:
     - "NEW *BALANCE"
     - "Trans"                        # "Trans Post Description Amount" header
     - "^Date"
+    # Page footer, e.g. "2of 3". Without it the last transaction on a page
+    # (desc_below) would absorb it.
+    - "^\\d+ *of *\\d+$"
+    # Page run-over markers, e.g. "Balancebrought forward £1,250.43".
+    - "brought *forward"
+    - "carried *forward"
+    # "SUMMARY OF BALANCES" rows after NEW BALANCE, e.g.
+    # "Purchases 1.456% £0.00 £1,344.16". Anchored on the row label so the
+    # "2.75% FOREIGN EXCHANGE FEE" transaction is NOT skipped.
+    - "^(Purchases|Cash|Balance *transfers?)\\s*\\d+\\.\\d+%"
   # Derive each transaction's year from the statement period end month/year.
   # Period "17December 2021- 16January 2022" -> end (January, 2022); a December
   # transaction (month 12 > 1) resolves to 2021, January to 2022.

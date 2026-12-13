@@ -30,6 +30,18 @@
       "description": "Salary ACME",
       "amount": "100.00",
       "balance": "167.30"
+    },
+    {
+      "date": "2099-02-03",
+      "description": "Fake Card Repayment (Faster Payments)",
+      "amount": "-25.00",
+      "balance": "67.30"
+    },
+    {
+      "date": "2099-02-01",
+      "description": "FAKE MARKETPLACE 1 FAKE PLACE, FAKETOWN FAKE.CO.UK GBR",
+      "amount": "-19.49",
+      "balance": "92.30"
     }
   ]
 }

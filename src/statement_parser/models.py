@@ -60,13 +60,16 @@ class Region:
     """A region of a page to restrict extraction to.
 
     bbox is (x0, top, x1, bottom) in PDF points. `page` pins a single 1-indexed
-    page; `pages` pins several. All optional; when both are absent every page is
-    used. `page` and `pages` are mutually exclusive.
+    page; `pages` pins several; `from_page` selects that page through the last
+    page, for statements whose transactions run over an unknown number of
+    pages. All optional; when all are absent every page is used. `page`,
+    `pages` and `from_page` are mutually exclusive.
     """
 
     bbox: Optional[tuple[float, float, float, float]] = None
     page: Optional[int] = None  # 1-indexed; None means all pages
     pages: Optional[list[int]] = None  # 1-indexed list; alternative to `page`
+    from_page: Optional[int] = None  # 1-indexed; this page to the last page
 
     @classmethod
     def from_dict(cls, data: Optional[dict[str, Any]]) -> "Region":
@@ -79,16 +82,25 @@ class Region:
                 raise ConfigError("region.bbox must have exactly 4 numbers (x0, top, x1, bottom)")
         page = data.get("page")
         pages = data.get("pages")
-        if page is not None and pages is not None:
-            raise ConfigError("region may set 'page' or 'pages', not both")
+        from_page = data.get("from_page")
+        set_keys = [k for k, v in (("page", page), ("pages", pages), ("from_page", from_page)) if v is not None]
+        if len(set_keys) > 1:
+            raise ConfigError(
+                f"region may set only one of 'page', 'pages' or 'from_page' (got {', '.join(set_keys)})"
+            )
         if pages is not None:
             if not isinstance(pages, list) or not pages:
                 raise ConfigError("region.pages must be a non-empty list of page numbers")
             pages = [int(p) for p in pages]
-        return cls(bbox=bbox, page=page, pages=pages)
+        if from_page is not None:
+            if isinstance(from_page, bool) or not isinstance(from_page, int) or from_page < 1:
+                raise ConfigError("region.from_page must be a page number of 1 or more")
+        return cls(bbox=bbox, page=page, pages=pages, from_page=from_page)
 
     def page_numbers(self, total: int) -> Optional[list[int]]:
         """Resolve to a sorted list of 1-indexed page numbers, or None for all."""
+        if self.from_page is not None:
+            return list(range(self.from_page, total + 1))
         if self.pages is not None:
             return sorted(p for p in self.pages if 1 <= p <= total)
         if self.page is not None:
@@ -240,6 +252,13 @@ class TransactionConfig:
     date_pattern: Optional[str] = None  # recognizes a date string (e.g. "01 Sep 26")
     row_y_tolerance: float = 4.0  # words within this many points vertically = same row
     desc_below: bool = False  # also attach description rows BELOW the amount row (until a date/skip)
+    # How description-only rows are assigned to amount rows:
+    #   "above"   (default): rows above an amount row belong to it, plus the
+    #             rows below it when desc_below is set.
+    #   "nearest": each row goes to the vertically closer of the amount rows
+    #             above and below it on the same page, for layouts that centre
+    #             the amount row within a wrapped description (Monzo 2019).
+    desc_attach: str = "above"
     # Resolve a full year for bare month-day dates (e.g. "Apr30") from the
     # statement period. When set, it names the extracted field holding the
     # period text and a regex that captures the period's END month and year
@@ -310,6 +329,17 @@ class TransactionConfig:
             if not date_pattern:
                 raise ConfigError("transactions.date_pattern is required in positional mode")
 
+        desc_attach = data.get("desc_attach", "above")
+        if desc_attach not in ("above", "nearest"):
+            raise ConfigError(
+                f"transactions.desc_attach must be 'above' or 'nearest', got {desc_attach!r}"
+            )
+        if desc_attach == "nearest" and data.get("desc_below"):
+            raise ConfigError(
+                "transactions.desc_below cannot be combined with desc_attach: nearest "
+                "(nearest already attaches rows below an amount row)"
+            )
+
         return cls(
             mode=mode,
             table_settings=data.get("table_settings") or {},
@@ -323,6 +353,7 @@ class TransactionConfig:
             date_pattern=date_pattern,
             row_y_tolerance=float(data.get("row_y_tolerance", 4.0)),
             desc_below=bool(data.get("desc_below", False)),
+            desc_attach=desc_attach,
             credit_markers=list(data.get("credit_markers") or []),
             skip_rows_matching=list(data.get("skip_rows_matching") or []),
             year_from_period=(

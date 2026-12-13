@@ -1,6 +1,7 @@
 {
   "bank": "amex",
   "fields": {
+    "card_number": "xxxx-xxxxxx-10001",
     "opening_balance": "40.92",
     "closing_balance": "1133.89",
     "statement_period": "11April to10May2022"

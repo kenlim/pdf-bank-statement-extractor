@@ -1,6 +1,7 @@
 {
   "bank": "tesco",
   "fields": {
+    "card_number": "0000000000005678",
     "opening_balance": "500.00",
     "closing_balance": "1181.81",
     "statement_period": "17December 2021- 16January 2022"

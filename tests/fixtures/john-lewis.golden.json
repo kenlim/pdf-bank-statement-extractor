@@ -1,6 +1,7 @@
 {
   "bank": "john-lewis",
   "fields": {
+    "card_number": "0000 0000 0000 4321",
     "opening_balance": "300.00",
     "closing_balance": "373.18",
     "statement_period": "06 Feb 2022"

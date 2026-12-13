@@ -25,6 +25,7 @@
 # statement period via transactions.year_from_period (see below).
 
 name: amex
+display_name: Amex      # used by --account-info
 
 match:
   - "American Express Services Europe"
@@ -40,6 +41,10 @@ normalization:
   debit_suffixes: []
 
 fields:
+  # Membership number under "Prepared for / Membership Number / Date",
+  # already masked by Amex: "xxxx-xxxxxx-12345".
+  card_number:
+    pattern: "(x{4}-x{6}-\\d{5})"
   opening_balance:
     # "Previous Balance New Credits New Debits Closing Balance" summary row:
     # "£40.92 - £116.24 + £1,240.08 = £1,164.76"

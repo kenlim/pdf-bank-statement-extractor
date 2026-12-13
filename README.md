@@ -69,6 +69,7 @@ annotated reference. The schema:
 ```yaml
 name: my-bank                 # unique extractor name
 display_name: MyBank          # optional; bank name shown by --account-info
+display_name: MyBank          # optional; bank name shown by --account-info
 
 match:                        # regexes; any match identifies this bank
   - "MY BANK PLC"

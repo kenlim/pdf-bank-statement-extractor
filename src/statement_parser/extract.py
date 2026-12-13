@@ -145,6 +145,47 @@ def _group_words_into_rows(words: list[dict], y_tol: float) -> list[list[dict]]:
     return rows
 
 
+def _nearest_amount_owners(rows: list[Any], amount_indices: list[int]) -> dict[int, int]:
+    """For `desc_attach: nearest`: map each description-only row index to the
+    index of the amount row it belongs to.
+
+    A row goes to the vertically closer of the nearest amount row above and
+    below it. Only amount rows on the same page count, and a skip row between
+    the description row and an amount row blocks that candidate. A tie goes to
+    the amount row below (the usual wrap-above layout). Rows with no candidate
+    are left unassigned and dropped.
+    """
+    amount_set = set(amount_indices)
+    owners: dict[int, int] = {}
+    for j, r in enumerate(rows):
+        if j in amount_set or r.skip or not r.desc:
+            continue
+        up = down = None
+        for k in range(j - 1, -1, -1):
+            if rows[k].skip or rows[k].page_no != r.page_no:
+                break
+            if k in amount_set:
+                up = k
+                break
+        for k in range(j + 1, len(rows)):
+            if rows[k].skip or rows[k].page_no != r.page_no:
+                break
+            if k in amount_set:
+                down = k
+                break
+        if up is None and down is None:
+            continue
+        if up is None:
+            owners[j] = down  # type: ignore[assignment]
+        elif down is None:
+            owners[j] = up
+        else:
+            gap_up = r.top - rows[up].top
+            gap_down = rows[down].top - r.top
+            owners[j] = up if gap_up < gap_down else down
+    return owners
+
+
 def _extract_transactions_positional(pdf: pdfplumber.PDF, cfg: ExtractorConfig) -> list[Transaction]:
     """Classify words by x-position into columns, accumulating multi-line
     descriptions, and emit a transaction per amount row.
@@ -201,6 +242,8 @@ def _extract_transactions_positional(pdf: pdfplumber.PDF, cfg: ExtractorConfig) 
         balance: Optional[str]
         credit: bool
         skip: bool
+        page_no: int  # index of the page within the region, for same-page checks
+        top: float  # vertical position of the row's top edge on its page
 
         @property
         def has_amount(self) -> bool:
@@ -208,7 +251,7 @@ def _extract_transactions_positional(pdf: pdfplumber.PDF, cfg: ExtractorConfig) 
 
     parsed: list[_Row] = []
     credit_markers = [m.upper() for m in tcfg.credit_markers]
-    for page in _pages_for_region(pdf, tcfg.region):
+    for page_no, page in enumerate(_pages_for_region(pdf, tcfg.region)):
         region = _region_of(page, tcfg.region)
         words = region.extract_words()
         for row in _group_words_into_rows(words, tcfg.row_y_tolerance):
@@ -256,6 +299,8 @@ def _extract_transactions_positional(pdf: pdfplumber.PDF, cfg: ExtractorConfig) 
                     balance=balance,
                     credit=credit,
                     skip=skip,
+                    page_no=page_no,
+                    top=min(w["top"] for w in row),
                 )
             )
 
@@ -285,6 +330,8 @@ def _extract_transactions_positional(pdf: pdfplumber.PDF, cfg: ExtractorConfig) 
     # Rows already attached to a transaction as a below-the-amount (desc_below)
     # continuation, so the next amount row's above-scan doesn't claim them too.
     consumed_below: set[int] = set()
+    nearest = tcfg.desc_attach == "nearest"
+    owner = _nearest_amount_owners(parsed, amount_indices) if nearest else {}
 
     for pos, idx in enumerate(amount_indices):
         row = parsed[idx]
@@ -301,6 +348,12 @@ def _extract_transactions_positional(pdf: pdfplumber.PDF, cfg: ExtractorConfig) 
         for j in range(prev_amt + 1, idx):
             if j in consumed_below:
                 continue
+            if parsed[j].page_no != row.page_no:
+                # Rows on an earlier page (its footer, the next page's header
+                # before this row's page starts) never belong to this row.
+                if parsed[j].date:
+                    current_date = parsed[j].date
+                continue
             if parsed[j].skip:
                 desc_parts = []  # barrier: drop anything above the boilerplate
                 continue
@@ -310,11 +363,19 @@ def _extract_transactions_positional(pdf: pdfplumber.PDF, cfg: ExtractorConfig) 
                 current_date = parsed[j].date
         if row.date:
             current_date = row.date
-        if row.desc:
+        if nearest:
+            # Rebuild the description from the rows this amount row owns,
+            # above and below it, in reading order.
+            above = [parsed[j].desc for j in range(prev_amt + 1, idx) if owner.get(j) == idx]
+            below = [parsed[j].desc for j in range(idx + 1, next_amt) if owner.get(j) == idx]
+            desc_parts = above + ([row.desc] if row.desc else []) + below
+        elif row.desc:
             desc_parts.append(row.desc)
         for j in range(idx + 1, next_amt):
             if not tcfg.desc_below:
                 break  # below-row attachment disabled for this extractor
+            if parsed[j].page_no != row.page_no:
+                break  # a description never wraps across a page break
             if parsed[j].skip:
                 break  # barrier: footer/boilerplate starts here
             # Stop attaching below-rows once we hit one that carries a date
@@ -413,7 +474,9 @@ def extract(pdf: pdfplumber.PDF, cfg: ExtractorConfig) -> Statement:
 
     if not transactions:
         region = cfg.transactions.region
-        if region.pages:
+        if region.from_page:
+            where = f"pages {region.from_page} onward"
+        elif region.pages:
             where = f"pages {region.pages}"
         elif region.page:
             where = f"page {region.page}"

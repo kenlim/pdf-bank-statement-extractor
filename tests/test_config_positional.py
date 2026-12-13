@@ -148,10 +148,98 @@ def test_region_no_page_means_all():
 
 
 def test_region_page_and_pages_mutually_exclusive():
-    with pytest.raises(ConfigError, match="not both"):
+    with pytest.raises(ConfigError, match="only one of"):
         Region.from_dict({"page": 1, "pages": [2, 3]})
+
+
+def test_region_from_page_runs_to_last_page():
+    r = Region.from_dict({"from_page": 3})
+    assert r.page_numbers(3) == [3]
+    assert r.page_numbers(6) == [3, 4, 5, 6]
+    assert r.page_numbers(2) == []           # starts past the end -> empty
+
+
+@pytest.mark.parametrize(
+    "data",
+    [
+        {"from_page": 3, "page": 3},
+        {"from_page": 3, "pages": [3, 4]},
+    ],
+)
+def test_region_from_page_mutually_exclusive(data):
+    with pytest.raises(ConfigError, match="only one of"):
+        Region.from_dict(data)
+
+
+@pytest.mark.parametrize("value", [0, -1, "3", True])
+def test_region_from_page_must_be_positive_int(value):
+    with pytest.raises(ConfigError, match="from_page"):
+        Region.from_dict({"from_page": value})
 
 
 def test_region_pages_must_be_nonempty_list():
     with pytest.raises(ConfigError, match="non-empty list"):
         Region.from_dict({"pages": []})
+
+
+# --- desc_attach ------------------------------------------------------------
+
+SINGLE_COL = {"amount": {"ends_before": 460}}
+
+
+def test_desc_attach_defaults_to_above():
+    assert tcfg(SINGLE_COL).desc_attach == "above"
+
+
+def test_desc_attach_nearest_accepted():
+    assert tcfg(SINGLE_COL, desc_attach="nearest").desc_attach == "nearest"
+
+
+def test_desc_attach_rejects_unknown_value():
+    with pytest.raises(ConfigError, match="desc_attach"):
+        tcfg(SINGLE_COL, desc_attach="below")
+
+
+def test_desc_attach_nearest_excludes_desc_below():
+    with pytest.raises(ConfigError, match="desc_below"):
+        tcfg(SINGLE_COL, desc_attach="nearest", desc_below=True)
+
+
+# --- nearest-row assignment ---------------------------------------------------
+
+from types import SimpleNamespace
+
+from statement_parser.extract import _nearest_amount_owners
+
+
+def _row(top, desc="", page_no=0, skip=False):
+    return SimpleNamespace(top=top, desc=desc, page_no=page_no, skip=skip)
+
+
+def test_nearest_owner_by_vertical_distance():
+    rows = [
+        _row(473, "Card (Faster"),  # 0: 7 above amount 1
+        _row(480),                  # 1: amount
+        _row(487, "Payments)"),     # 2: 7 below amount 1, 29 above amount 4
+        _row(509, "AMZN"),          # 3: 7 above amount 4
+        _row(516),                  # 4: amount
+    ]
+    owners = _nearest_amount_owners(rows, [1, 4])
+    assert owners == {0: 1, 2: 1, 3: 4}
+
+
+def test_nearest_owner_tie_goes_to_row_below():
+    rows = [_row(100), _row(107, "middle"), _row(114)]
+    assert _nearest_amount_owners(rows, [0, 2]) == {1: 2}
+
+
+def test_nearest_owner_ignores_other_pages_and_skip_barriers():
+    rows = [
+        _row(700),                           # 0: amount, page 0
+        _row(710, "footer", skip=True),      # 1: boilerplate barrier
+        _row(720, "after footer"),           # 2: only reachable past the barrier
+        _row(60, "next page top", page_no=1),  # 3: amount 0 is on another page
+        _row(67, page_no=1),                 # 4: amount, page 1
+    ]
+    owners = _nearest_amount_owners(rows, [0, 4])
+    assert owners == {3: 4}  # row 2 has no reachable amount row and is dropped

@@ -1,9 +1,13 @@
 """Generate a synthetic Tesco Bank Clubcard statement PDF for testing.
 
-Mimics the real Tesco layout: a single-page, column-aligned transaction table
+Mimics the real Tesco layout: a column-aligned transaction table
 (Trans Date | Post Date | ref no. | Transaction details | Amount £) bounded by
 "BALANCE FROM PREVIOUS STATEMENT" / "NEW BALANCE" markers, with no running
-balance. Entirely fake data so no real PII enters the repo. Exercises the
+balance. The table starts on page 3 and runs over onto page 4: page 3 ends
+with a "1of 2" footer, and page 4 repeats the card header (card number,
+cardholder, period) before a "Balancebrought forward" line. After NEW BALANCE
+comes the SUMMARY OF BALANCES block ("Purchases 1.456% £0.00 £<closing>").
+Entirely fake data so no real PII enters the repo. Exercises the
 "positional" single signed-amount-column mode plus Tesco-only wrinkles:
 
   - a payment shown with a leading minus ("-£791.02") and a refund ("-£5.40");
@@ -52,6 +56,11 @@ TRANSACTIONS = [
     ("13JAN", "14JAN", "10000007", ["FAKE SUPERMARKET FAKETOWN GB"], Decimal("9.69"), None),
 ]
 
+# How many TRANSACTIONS fit on page 3; the rest run over onto page 4.
+PAGE3_COUNT = 4
+
+FAKE_CARD_NUMBER = "0000000000005678"
+
 
 def closing_balance() -> Decimal:
     bal = PREVIOUS
@@ -98,31 +107,56 @@ def generate(path: str) -> None:
     c.drawString(40, height - 60, "SUMMARYBOX Cardholder statement version")
     c.showPage()
 
-    # --- Page 3: the transaction table. ---
-    c.setFont("Helvetica", 10)
-    y = height - 60
-    c.drawString(40, y, "CLUBCARD Credit Card")
-    y -= 16
-    c.drawString(CX_TRANS, y, "17December 2021- 16January 2022")
-    y -= 16
-    # Column header.
-    c.setFont("Helvetica-Bold", 9)
-    c.drawString(CX_TRANS, y, "Trans")
-    c.drawString(CX_POST, y, "Post")
-    c.drawString(CX_DESC, y, "Description")
-    c.drawRightString(CX_AMOUNT_R, y, "Amount")
-    y -= 10
-    c.drawString(CX_TRANS, y, "Date")
-    c.drawString(CX_POST, y, "Date")
-    y -= 16
+    def table_page_header() -> float:
+        """Draw the card header + column header that tops each transaction
+        page, as the real statement does; return the y to continue from.
+        The header lines reach into the description column, so a
+        description scan that crossed the page break would pick them up."""
+        c.setFont("Helvetica", 10)
+        y = height - 30
+        c.drawString(40, y, "Payeasily with our Mobile Appor attescobank.com CLUBCARD Credit Card")
+        y -= 30
+        c.drawString(CX_DESC, y, f"MasterCardnumber {FAKE_CARD_NUMBER}")
+        y -= 16
+        c.drawString(CX_DESC, y, "Cardholder MRJANESMITH")
+        y -= 16
+        c.drawString(CX_TRANS, y, "17December 2021- 16January 2022")
+        y -= 16
+        # Column header.
+        c.setFont("Helvetica-Bold", 9)
+        c.drawString(CX_TRANS, y, "Trans")
+        c.drawString(CX_POST, y, "Post")
+        c.drawString(CX_DESC, y, "Description")
+        c.drawRightString(CX_AMOUNT_R, y, "Amount")
+        y -= 10
+        c.drawString(CX_TRANS, y, "Date")
+        c.drawString(CX_POST, y, "Date")
+        return y - 16
 
+    def page_footer(n: int, total: int) -> None:
+        c.setFont("Helvetica", 9)
+        c.drawString(CX_DESC, 40, f"{n}of {total}")
+
+    # --- Page 3: the first transactions. ---
+    y = table_page_header()
     c.setFont("Helvetica", 9)
     # Brought-forward marker (skipped).
     c.drawString(CX_DESC, y, "BALANCEFROMPREVIOUSSTATEMENT")
     c.drawRightString(CX_AMOUNT_R, y, f"{pound}{PREVIOUS:,.2f}")
     y -= 16
 
-    for trans, post, ref, detail_lines, amount, foreign in TRANSACTIONS:
+    running = PREVIOUS
+    for i, (trans, post, ref, detail_lines, amount, foreign) in enumerate(TRANSACTIONS):
+        if i == PAGE3_COUNT:
+            # --- Page 4: the run-over. ---
+            page_footer(1, 2)
+            c.showPage()
+            y = table_page_header()
+            c.setFont("Helvetica", 9)
+            c.drawString(CX_DESC, y, "Balancebrought forward")
+            c.drawRightString(CX_AMOUNT_R, y, f"{pound}{running:,.2f}")
+            y -= 16
+        running += amount + (foreign[2] if foreign is not None else 0)
         c.drawString(CX_TRANS, y, trans)
         c.drawString(CX_POST, y, post)
         c.drawString(CX_REF, y, ref)
@@ -152,6 +186,16 @@ def generate(path: str) -> None:
     # Carried-forward marker (skipped).
     c.drawString(CX_DESC, y, "NEWBALANCE")
     c.drawRightString(CX_AMOUNT_R, y, f"{pound}{closing_balance():,.2f}")
+    y -= 24
+
+    # SUMMARY OF BALANCES block (skipped): its amounts must not be read as
+    # transactions.
+    c.drawString(CX_TRANS, y, "SUMMARY OF BALANCES")
+    y -= 14
+    c.drawString(CX_TRANS, y, "Purchases 1.456%")
+    c.drawRightString(CX_AMOUNT_R - 80, y, f"{pound}0.00")
+    c.drawRightString(CX_AMOUNT_R, y, f"{pound}{closing_balance():,.2f}")
+    page_footer(2, 2)
 
     c.showPage()
     c.save()

@@ -24,7 +24,30 @@ def _extract_statement():
 def test_monzo_auto_detect_and_extract():
     stmt = _extract_statement()
     assert stmt.bank == "monzo"
-    assert len(stmt.transactions) == 4
+    assert len(stmt.transactions) == 6
+
+
+def test_monzo_wrapped_descriptions_attach_to_nearest_amount_row():
+    # 2019 layout: the amount row sits in the middle of its wrapped
+    # description, so lines BELOW an amount row belong to it, not the next one.
+    stmt = _extract_statement()
+    descs = [t.description for t in stmt.transactions]
+    assert descs[3] == "Salary ACME"  # not "Salary ACME Fake Card Repayment (Faster"
+    assert descs[4] == "Fake Card Repayment (Faster Payments)"
+    assert descs[5] == "FAKE MARKETPLACE 1 FAKE PLACE, FAKETOWN FAKE.CO.UK GBR"
+
+
+def test_monzo_fixture_needs_nearest_attachment():
+    # Guard that the fixture really exercises desc_attach: nearest. With the
+    # default "above" attachment, the "Payments)" line below the repayment
+    # would be glued onto the next transaction instead.
+    extractors = load_extractors([EXTRACTORS])
+    cfg = next(c for c in extractors if c.name == "monzo")
+    cfg.transactions.desc_attach = "above"
+    with pdfplumber.open(PDF) as pdf:
+        descs = [t.description for t in extract(pdf, cfg).transactions]
+    assert descs[4] == "Fake Card Repayment (Faster"
+    assert descs[5].startswith("Payments)")
 
 
 def test_monzo_signed_amounts():

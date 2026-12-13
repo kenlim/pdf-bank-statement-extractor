@@ -7,6 +7,7 @@
 # surrounding description fragments. Debits are negative; deposits positive.
 
 name: monzo
+display_name: Monzo     # used by --account-info
 
 match:
   - "Monzo Bank"

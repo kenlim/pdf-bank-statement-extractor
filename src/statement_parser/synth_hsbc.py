@@ -66,6 +66,11 @@ def generate(path: str) -> None:
     y -= 14
     c.drawString(40, y, "01 January to 31 January 2099")
     y -= 12
+    # Account details block, as on the real statement.
+    c.drawString(40, y, "Account Name Sortcode Account Number Sheet Number")
+    y -= 12
+    c.drawString(40, y, "Mr J Smith & Ms A Smith 40-47-84 11223344 001")
+    y -= 12
     # HSBC signature strings for auto-detection.
     c.drawString(40, y, "Bank Identifier Code HBUKGB4141D")
     y -= 14
